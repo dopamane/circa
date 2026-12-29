@@ -1,8 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DeriveAnyClass #-}
-{-# LANGUAGE DeriveFunctor #-}
 {-# LANGUAGE DeriveGeneric #-}
-{-# LANGUAGE MagicHash #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
 module Hardware.CRC (CRC(..),CRCI(..),crcS,crcT,crcByte) where
@@ -12,39 +10,35 @@ import Data.Function
 import Data.Monoid
 import Data.Semigroup
 
-data CRC a=CRC{poly::a,initv::a,refin::Bool,refout::Bool,finxor::a}
-  deriving(Eq,Functor,Generic,NFDataX,Show)
-type CRC8=CRC (BitVector 8)
-type CRC16=CRC (BitVector 16)
-type CRC32=CRC (BitVector 32)
+data CRC n=CRC{poly::BitVector n,initv::BitVector n,refin::Bool,refout::Bool
+  ,finxor::BitVector n} deriving(Eq,Generic,NFDataX,Show)
 
-data CRCI a=CRCI{byteM::Maybe (BitVector 8),polyM::Maybe a}deriving(Eq,Generic,NFDataX,Show)
+-- | clear sets current crc to init
+data CRCI n=CRCI{byteM::Maybe (BitVector 8),polyM::Maybe (BitVector n)
+  ,initvM::Maybe(BitVector n),refinM::Maybe Bool,refoutM::Maybe Bool
+  ,finxorM::Maybe(BitVector n),crcClr::Bool}deriving(Eq,Generic,NFDataX,Show)
 
-crcinit :: CRC a -> (CRC a,a)
-crcinit s=(s,initv s)
+setcfg::CRCI n->CRC n->CRC n
+setcfg i=finxor'.refout'.refin'.init'.poly'
+  where
+    poly' s=maybe s (\p->s{poly=p})$polyM i
+    init' s=maybe s (\v->s{initv=v})$initvM i
+    refin' s=maybe s (\r->s{refin=r})$refinM i
+    refout' s=maybe s(\r->s{refout=r})$refoutM i
+    finxor' s=maybe s(\f->s{finxor=f})$finxorM i
 
-setpoly::Maybe a->CRC a->CRC a
-setpoly (Just p) s=s{poly=p}
-setpoly Nothing s=s
-
-setinit::Maybe a->CRC a->CRC a
-setinit (Just i) s=s{initv=i}
-setinit Nothing s=s
-
-calccrc::KnownNat n=>CRCI (BitVector n) ->(CRC (BitVector n),BitVector n)
-  ->(CRC (BitVector n),BitVector n)
-calccrc CRCI{byteM=Nothing} s=s
+calccrc::KnownNat n=>CRCI n ->(CRC n,BitVector n)->(CRC n,BitVector n)
 calccrc CRCI{byteM=Just b} (cfg,crc)=(cfg,crcByte (poly cfg) crc b)
+calccrc _ s=s
 
 -- | poly,init
-crcS :: HiddenClockResetEnable dom=>KnownNat n=>CRC (BitVector n)
-  ->Signal dom (CRCI (BitVector n))->Signal dom (BitVector n)
+crcS :: HiddenClockResetEnable dom=>KnownNat n=>CRC n->Signal dom (CRCI n)->Signal dom (BitVector n)
 crcS s =moore crcT snd (s,initv s)
 
-crcT :: KnownNat n =>(CRC (BitVector n),BitVector n)->CRCI (BitVector n)
-  ->(CRC (BitVector n),BitVector n)
-crcT s CRCI{byteM=Nothing}=s
-crcT (cfg,crc) CRCI{byteM=Just b}=(cfg,crcByte (poly cfg) crc b)
+crcT :: KnownNat n=>(CRC n,BitVector n) ->CRCI n-> (CRC n,BitVector n)
+crcT s i = (setcfg i s',crc)
+  where
+    (s',crc)=calccrc i s
 
 -- | poly,crc,byte
 crcByte :: KnownNat n=>BitVector n -> BitVector n -> BitVector 8 -> BitVector n
