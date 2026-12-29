@@ -18,6 +18,8 @@ type CRC8=CRC (BitVector 8)
 type CRC16=CRC (BitVector 16)
 type CRC32=CRC (BitVector 32)
 
+data CRCI a=CRCI{byteM::Maybe (BitVector 8),polyM::Maybe a}deriving(Eq,Generic,NFDataX,Show)
+
 crcinit :: CRC a -> (CRC a,a)
 crcinit s=(s,initv s)
 
@@ -29,11 +31,10 @@ setinit::Maybe a->CRC a->CRC a
 setinit (Just i) s=s{initv=i}
 setinit Nothing s=s
 
---calccrc::Maybe (BitVector 8) ->(CRC a,a)->(CRC a,a)
-calccrc Nothing s=s
-calccrc (Just b) (cfg,crc)=(cfg,crcByte (poly cfg) crc b)
-
-data CRCI a=CRCI{byteM::Maybe (BitVector 8),polyM::Maybe a}deriving(Eq,Generic,NFDataX,Show)
+calccrc::KnownNat n=>CRCI (BitVector n) ->(CRC (BitVector n),BitVector n)
+  ->(CRC (BitVector n),BitVector n)
+calccrc CRCI{byteM=Nothing} s=s
+calccrc CRCI{byteM=Just b} (cfg,crc)=(cfg,crcByte (poly cfg) crc b)
 
 -- | poly,init
 crcS :: HiddenClockResetEnable dom=>KnownNat n=>CRC (BitVector n)
