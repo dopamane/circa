@@ -29,7 +29,7 @@ setcfg i=finxor'.refout'.refin'.init'.poly'
 
 calccrc::KnownNat n=>CRCI n ->(CRC n,BitVector n)->(CRC n,BitVector n)
 calccrc CRCI{crcClr=True} (cfg,_)=(cfg,initv cfg)
-calccrc CRCI{byteM=Just b} (cfg,crc)=(cfg,crcByte (poly cfg) crc b)
+calccrc CRCI{byteM=Just b} (cfg,crc)=(cfg,crcByte (poly cfg) crc $ applyWhen (refin cfg) ref b)
 calccrc _ s=s
 
 -- | poly,init
@@ -42,8 +42,10 @@ crcT s i = (setcfg i s',crc)
     (s',crc)=calccrc i s
 
 crcO ::KnownNat n=>(CRC n,BitVector n) -> BitVector n
-crcO (cfg,crc)= xor (finxor cfg)$applyWhen (refout cfg) rev$ crc
-  where rev = v2bv . reverse . bv2v
+crcO (cfg,crc)= xor (finxor cfg)$applyWhen (refout cfg) ref$ crc
+
+ref :: KnownNat n => BitVector n -> BitVector n
+ref = v2bv . reverse . bv2v
 
 -- | poly,crc,byte
 crcByte :: KnownNat n=>BitVector n -> BitVector n -> BitVector 8 -> BitVector n
