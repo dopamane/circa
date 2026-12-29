@@ -11,7 +11,7 @@ import Data.Semigroup
 
 -- | poly,crc,byte
 crcByte :: KnownNat n=>BitVector n -> BitVector n -> BitVector 8 -> BitVector n
-crcByte p c b=crcChunk p $ c`xor`resize b`shiftL`size# p
+crcByte p c b=crcChunk p $ c`xor`resize b`shiftL`size# p-8
 
 crcChunk::(BitPack a,Bits a)=>a->a->a
 crcChunk p= appEndo$stimesMonoid (8::Int) $ Endo$crcStep p
