@@ -2,12 +2,21 @@
 {-# LANGUAGE MagicHash #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
-module Hardware.CRC (crcByte) where
+module Hardware.CRC (crcS,crcT,crcByte) where
 
 import Clash.Prelude
+import Clash.Prelude.Moore
 import Data.Function
 import Data.Monoid
 import Data.Semigroup
+
+-- | poly,init
+crcS :: HiddenClockResetEnable dom=>KnownNat n=>BitVector n->BitVector n
+  ->Signal dom (Maybe (BitVector 8)) ->Signal dom (BitVector n)
+crcS p=medvedev $ crcT p
+
+crcT :: KnownNat n=>BitVector n->BitVector n->Maybe(BitVector 8)->BitVector n
+crcT p c =maybe c $ crcByte p c
 
 -- | poly,crc,byte
 crcByte :: KnownNat n=>BitVector n -> BitVector n -> BitVector 8 -> BitVector n
