@@ -28,17 +28,22 @@ setcfg i=finxor'.refout'.refin'.init'.poly'
     finxor' s=maybe s(\f->s{finxor=f})$finxorM i
 
 calccrc::KnownNat n=>CRCI n ->(CRC n,BitVector n)->(CRC n,BitVector n)
+calccrc CRCI{crcClr=True} (cfg,_)=(cfg,initv cfg)
 calccrc CRCI{byteM=Just b} (cfg,crc)=(cfg,crcByte (poly cfg) crc b)
 calccrc _ s=s
 
 -- | poly,init
 crcS :: HiddenClockResetEnable dom=>KnownNat n=>CRC n->Signal dom (CRCI n)->Signal dom (BitVector n)
-crcS s =moore crcT snd (s,initv s)
+crcS s =moore crcT crcO (s,initv s)
 
 crcT :: KnownNat n=>(CRC n,BitVector n) ->CRCI n-> (CRC n,BitVector n)
 crcT s i = (setcfg i s',crc)
   where
     (s',crc)=calccrc i s
+
+crcO ::KnownNat n=>(CRC n,BitVector n) -> BitVector n
+crcO (cfg,crc)= xor (finxor cfg)$applyWhen (refout cfg) rev$ crc
+  where rev = v2bv . reverse . bv2v
 
 -- | poly,crc,byte
 crcByte :: KnownNat n=>BitVector n -> BitVector n -> BitVector 8 -> BitVector n
