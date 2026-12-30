@@ -3,7 +3,8 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
-module Hardware.CRC (CRC(..),CRCI(..),crc,crcT,crcByte) where
+-- | cyclic redundancy check
+module Hardware.CRC (CRC(..),CRCI(..),crc,crcByte) where
 
 import Clash.Prelude
 import Data.Function
@@ -11,6 +12,7 @@ import Data.Maybe
 import Data.Monoid
 import Data.Semigroup
 
+-- | config
 data CRC n=CRC{poly::BitVector n,initv::BitVector n,refin::Bool,refout::Bool
   ,finxor::BitVector n} deriving(Eq,Generic,NFDataX,Show)
 
@@ -33,6 +35,7 @@ calccrc i@CRCI{crcClr=True} (cfg,_)=fromMaybe (initv cfg)$initvM i
 calccrc CRCI{byteM=Just b} (cfg,c)=crcByte (poly cfg) c $ applyWhen (refin cfg) ref b
 calccrc _ (_,c)=c
 
+-- | update crc each clock
 crc :: HiddenClockResetEnable dom=>KnownNat n=>CRC n->Signal dom (CRCI n)->Signal dom (BitVector n)
 crc s =moore crcT crcO (s,initv s)
 
